@@ -1,0 +1,10 @@
+[package]
+name = "hydrawise_exporter"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+prometheus = "0.14.0"
+serde = { version = "1.0.230", features = ["derive"] }
+tiny_http = "0.12.0"
+ureq = { version = "3.6.1", features = ["json"] }

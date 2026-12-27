@@ -8,6 +8,7 @@ use std::{
 const STATUS_SCHEDULE_URL: &str = "https://api.hydrawise.com/api/v1/statusschedule.php";
 const POLL_INTERVAL_SEC: u64 = 60;
 const FAILURE_RETRY_INTERVAL_SEC: u64 = 300;
+const HYDRAWISE_API_TIMEOUT: Duration = Duration::from_secs(8);
 
 #[derive(Deserialize)]
 struct StatusSchedule {
@@ -25,6 +26,9 @@ fn fetch(key: &str, controller_id: &str) -> Result<StatusSchedule, Box<dyn Error
     Ok(ureq::get(STATUS_SCHEDULE_URL)
         .query("api_key", key)
         .query("controller_id", controller_id)
+        .config()
+        .timeout_global(Some(HYDRAWISE_API_TIMEOUT))
+        .build()
         .call()?
         .body_mut()
         .read_json()?)
@@ -73,9 +77,13 @@ fn poll(key: &str, controller_id: &str) -> (String, u64) {
 }
 
 fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
-    let key = std::env::var("HYDRAWISE_API_KEY")?;
-    let controller_id = std::env::var("HYDRAWISE_CONTROLLER_ID")?;
-    let metrics_listener_addr = std::env::var("METRICS_LISTENER_ADDR")?;
+    fn env(name: &str) -> Result<String, String> {
+        std::env::var(name).map_err(|e| format!("{name}: {e}"))
+    }
+
+    let key = env("HYDRAWISE_API_KEY")?;
+    let controller_id = env("HYDRAWISE_CONTROLLER_ID")?;
+    let metrics_listener_addr = env("METRICS_LISTENER_ADDR")?;
 
     let mut body = String::new();
     let mut next_poll = Instant::now();

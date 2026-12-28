@@ -1,0 +1,5 @@
+# Checked by cargo-deny once a week, see .github/workflows/scan.yml.
+
+[advisories]
+version = 2
+yanked = "deny"

@@ -1,0 +1,30 @@
+# Weekly check of Cargo.lock for known vulnerabilities and yanked crates. It never publishes anything.
+# Can also be started by hand from the Actions tab.
+# GitHub turns the schedule off after 60 days without repo activity; turn it back on in the Actions tab.
+name: scan
+
+on:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.extraheader=Authorization: Basic $auth" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: scan
+        run: |
+          cargo install --locked cargo-deny@0.22.3
+          cargo deny --locked check advisories

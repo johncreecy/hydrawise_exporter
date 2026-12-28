@@ -1,0 +1,24 @@
+[Unit]
+Description=Hydrawise Irrigation Prometheus Exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/hydrawise_exporter
+# The API key lives in a root-readable file, not in the unit
+EnvironmentFile=/etc/hydrawise-exporter/config.env
+Restart=always
+RestartSec=10
+
+# Run as a transient unprivileged user
+DynamicUser=yes
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

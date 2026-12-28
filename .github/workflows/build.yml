@@ -1,5 +1,5 @@
 # Pull requests and pushes to main are checked and built, but nothing is published.
-# Pushing a version tag (e.g. v0.1.0) runs the same steps, then publishes a release.
+# Pushing a version tag (e.g. v0.1.0) runs the same steps, then publishes the image and a release.
 # No marketplace actions: plain shell on the runner, the work is done by scripts/build.sh.
 name: build
 
@@ -10,7 +10,9 @@ on:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: write # create the release; pull requests from forks only get read access
+  # pull requests from forks only get read access
+  contents: write # create the release
+  packages: write # push the image to ghcr.io
 
 jobs:
   build:
@@ -38,6 +40,24 @@ jobs:
 
       - name: check and build
         run: scripts/build.sh
+
+      # multi-platform images need a buildx builder; its buildkit image is pinned. Only a tag pushes the image.
+      - name: image
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker buildx create --use --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags="-t $image:dev"
+          push=""
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            tags="-t $image:${GITHUB_REF_NAME#v} -t $image:latest"
+            push="--push"
+          fi
+          docker buildx build --platform linux/amd64,linux/arm64 $tags \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            $push .
 
       # only a tag makes a release
       - name: release
